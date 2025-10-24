@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlacoPlay – Giochi Originali</title>
+<style>
+body { margin:0; font-family:'Poppins',sans-serif; background: linear-gradient(135deg, #1e1e2f, #2c2c54); color:white; }
+header { background:#11112b; padding:20px; text-align:center; }
+h1 { margin:0; color:#ffcc00; }
+.container { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap:20px; padding:30px; }
+.game-card { background:#2b2b40; border-radius:15px; padding:15px; text-align:center; cursor:pointer; }
+.game-card:hover { transform: translateY(-5px); box-shadow:0 8px 20px rgba(0,0,0,0.6); }
+canvas { background:#11112b; border-radius:10px; }
+.game-view { display:flex; padding:20px; }
+.instructions { width:250px; margin-left:20px; padding:15px; background:#2b2b40; border-radius:10px; line-height:1.4; }
+.home-button { position:absolute; top:20px; right:20px; padding:10px 20px; border:none; border-radius:8px; background:#ffcc00; color:#2b2b40; cursor:pointer; }
+.home-button:hover { background:#e6b800; }
+footer { background:#11112b; padding:15px; font-size:0.9em; text-align:center; color:#ccc; }
+</style>
+</head>
+<body>
+
+<header><h1>🎮 FlacoPlay – Games</h1></header>
+
+<div id="home" class="container">
+  <div class="game-card" onclick="openGame('catch')"><h2>Catch the Dot</h2><button>Gioca!</button></div>
+  <div class="game-card" onclick="openGame('blocks')"><h2>Avoid the Blocks</h2><button>Gioca!</button></div>
+  <div class="game-card" onclick="openGame('sliding')"><h2>Sliding Numbers</h2><button>Gioca!</button></div>
+  <div class="game-card" onclick="openGame('dino')"><h2>Dino Jump</h2><button>Gioca!</button></div>
+</div>
+
+<div id="game-container" style="display:none; position:relative;">
+  <button class="home-button" onclick="goHome()">🏠 Home</button>
+  <div class="game-view">
+    <canvas id="game-canvas" width="600" height="400"></canvas>
+    <div class="instructions" id="instructions">Istruzioni del gioco</div>
+  </div>
+</div>
+
+<footer>© 2025 FlacoPlay – All rights reserved.</footer>
+
+<script>
+const home=document.getElementById('home');
+const gameContainer=document.getElementById('game-container');
+const canvas=document.getElementById('game-canvas');
+const ctx=canvas.getContext('2d');
+const instructionsDiv=document.getElementById('instructions');
+let animationId;
+let intervalId;
+
+goHome=function(){
+  home.style.display='grid';
+  gameContainer.style.display='none';
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  cancelAnimationFrame(animationId);
+  clearInterval(intervalId);
+  document.onkeydown=null;
+}
+
+function openGame(game){
+  home.style.display='none';
+  gameContainer.style.display='flex';
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  cancelAnimationFrame(animationId);
+  clearInterval(intervalId);
+  document.onkeydown=null;
+  switch(game){
+    case 'catch': startCatchTheDot(); break;
+    case 'blocks': startAvoidBlocks(); break;
+    case 'sliding': startSlidingNumbers(); break;
+    case 'dino': startDinoJump(); break;
+  }
+}
+
+// --- Catch the Dot ---
+function startCatchTheDot(){
+  instructionsDiv.innerHTML='Click sul cerchio giallo per fare punti!';
+  let score=0;
+  let dot={x:50,y:50,r:20};
+  function draw(){ ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#ffcc00'; ctx.beginPath(); ctx.arc(dot.x,dot.y,dot.r,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='white'; ctx.font='20px Poppins'; ctx.fillText('Punti: '+score,10,30);
+    animationId=requestAnimationFrame(draw);
+  }
+  function moveDot(){ dot.x=Math.random()*(canvas.width-2*dot.r)+dot.r; dot.y=Math.random()*(canvas.height-2*dot.r)+dot.r; }
+  canvas.onclick=function(e){ const rect=canvas.getBoundingClientRect(); const x=e.clientX-rect.left; const y=e.clientY-rect.top;
+    if(Math.hypot(x-dot.x,y-dot.y)<dot.r){ score++; moveDot(); } };
+  moveDot(); draw(); intervalId=setInterval(moveDot,1000);
+}
+
+// --- Avoid the Blocks ---
+function startAvoidBlocks(){
+  instructionsDiv.innerHTML='Muovi con frecce sinistra/destra. Evita i blocchi rossi!';
+  let player={x:canvas.width/2-15,y:canvas.height-30,w:30,h:30,speed:5};
+  let blocks=[]; let blockSpeed=2; let score=0; let gameOver=false;
+  function spawn(){ const size=Math.random()*30+20; const x=Math.random()*(canvas.width-size); blocks.push({x:x,y:-size,w:size,h:size}); }
+  function update(){ for(let b of blocks)b.y+=blockSpeed; if(blocks.length && blocks[0].y>canvas.height){ blocks.shift(); score++; } }
+  function collision(){ for(let b of blocks){ if(player.x<b.x+b.w && player.x+player.w>b.x && player.y<b.y+b.h && player.y+player.h>b.y) gameOver=true; } }
+  function draw(){ ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#ffcc00'; ctx.fillRect(player.x,player.y,player.w,player.h);
+    ctx.fillStyle='#e74c3c'; for(let b of blocks) ctx.fillRect(b.x,b.y,b.w,b.h);
+    ctx.fillStyle='white'; ctx.font='20px Poppins'; ctx.fillText('Punti: '+score,10,30);
+    if(!gameOver){ update(); collision(); animationId=requestAnimationFrame(draw); }
+    else ctx.fillText('Game Over!',canvas.width/2-70,canvas.height/2);
+  }
+  document.onkeydown=(e)=>{ if(e.key==='ArrowLeft')player.x-=player.speed; if(e.key==='ArrowRight')player.x+=player.speed;
+    if(player.x<0)player.x=0; if(player.x+player.w>canvas.width)player.x=canvas.width-player.w; };
+  blocks=[]; score=0; gameOver=false; intervalId=setInterval(spawn,1500); draw();
+}
+
+// --- Sliding Numbers ---
+function startSlidingNumbers(){
+  instructionsDiv.innerHTML='Usa le frecce per muovere i numeri. Numeri uguali si sommano! In fase di programmazione';
+  const size=4; let grid=[];
+  function init(){ grid=[]; for(let i=0;i<size;i++){ grid[i]=[]; for(let j=0;j<size;j++){ grid[i][j]=Math.random()<0.2?2:0; }}};
+  function drawGrid(){ ctx.clearRect(0,0,canvas.width,canvas.height); const w=canvas.width/size; const h=canvas.height/size;
+    ctx.font='30px Poppins'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(let i=0;i<size;i++){ for(let j=0;j<size;j++){ ctx.fillStyle='#2b2b40'; ctx.fillRect(j*w,i*h,w-5,h-5);
+      if(grid[i][j]>0) ctx.fillStyle='white',ctx.fillText(grid[i][j],j*w+w/2,i*h+h/2); } }
+    animationId=requestAnimationFrame(drawGrid);
+  }
+  function moveLeft(){ for(let i=0;i<size;i++){ let row=grid[i].filter(x=>x!==0); while(row.length<size) row.push(0); grid[i]=row; } }
+  function moveRight(){ grid=grid.map(r=>r.reverse()); moveLeft(); grid=grid.map(r=>r.reverse()); }
+  function moveUp(){ grid=transpose(grid); moveLeft(); grid=transpose(grid); }
+  function moveDown(){ grid=transpose(grid); moveRight(); grid=transpose(grid); }
+  function transpose(m){ return m[0].map((_,i)=>m.map(r=>r[i])); }
+  document.onkeydown=(e)=>{ if(e.key==='ArrowLeft') moveLeft(); if(e.key==='ArrowRight') moveRight(); if(e.key==='ArrowUp') moveUp(); if(e.key==='ArrowDown') moveDown(); drawGrid(); };
+  init(); drawGrid();
+}
+
+// --- Dino Jump ---
+function startDinoJump(){
+  instructionsDiv.innerHTML='Premi barra spaziatrice per saltare e evita gli ostacoli!';
+  let dino={x:50,y:350,w:30,h:30,vy:0,jumping:false};
+  let obstacles=[]; let speed=5; let score=0; let gameOver=false;
+  function spawn(){ const h=Math.random()*30+20; obstacles.push({x:canvas.width,y:canvas.height-h,w:20,h:h}); }
+  function draw(){ ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='white'; ctx.fillRect(dino.x,dino.y,dino.w,dino.h);
+    ctx.fillStyle='#e74c3c'; for(let o of obstacles) ctx.fillRect(o.x,o.y,o.w,o.h);
+    ctx.fillStyle='white'; ctx.font='20px Poppins'; ctx.fillText('Punti: '+score,10,30);
+    if(!gameOver) animationId=requestAnimationFrame(draw); else ctx.fillText('Game Over!',canvas.width/2-70,canvas.height/2);
+  }
+  document.onkeydown=(e)=>{ if(e.key===' ' && !dino.jumping){ dino.vy=10; dino.jumping=true; } };
+  function update(){ if(dino.jumping){ dino.y-=dino.vy; dino.vy-=0.5; if(dino.y>=350){ dino.y=350; dino.jumping=false; dino.vy=0; } }
+    for(let o of obstacles){ o.x-=speed; if(o.x+o.w<0){ obstacles.shift(); score++; } if(dino.x<o.x+o.w && dino.x+dino.w>o.x && dino.y<o.y+o.h && dino.y+dino.h>o.y) gameOver=true; }
+  }
+  obstacles=[]; score=0; gameOver=false; setInterval(spawn,2000); function loop(){ if(!gameOver){ update(); draw(); requestAnimationFrame(loop); } }
+  loop();
+}
+</script>
+
+</body>
+</html>
